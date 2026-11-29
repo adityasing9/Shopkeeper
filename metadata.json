@@ -1,0 +1,6 @@
+{
+  "name": "ShopKeep",
+  "description": "A shopkeeper management app for tracking inventory, recording quick counter sales, and managing customer credit ledgers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,340 @@
+{
+  "entities": {
+    "ShopProfile": {
+      "title": "ShopProfile",
+      "description": "Shopkeeper storefront profile and preferences scoped to the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Display name of the shop (1-60 chars)."
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the shopkeeper (1-60 chars)."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "description": "Currency symbol displayed on prices and receipts (1-5 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when the shop profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when the shop profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "shopName",
+        "ownerName",
+        "currencySymbol",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "An inventory item stocked and sold in the shop.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Product name (1-80 chars)."
+        },
+        "sku": {
+          "type": "string",
+          "description": "Optional SKU or barcode reference (0-32 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Groceries",
+            "Beverages",
+            "Snacks",
+            "Bakery",
+            "Household",
+            "Personal Care",
+            "Stationery",
+            "Other"
+          ],
+          "description": "Product category."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Measurement unit such as pcs, kg, pack, bottle (1-20 chars)."
+        },
+        "sellingPrice": {
+          "type": "number",
+          "description": "Retail selling price per unit."
+        },
+        "costPrice": {
+          "type": "number",
+          "description": "Wholesale cost price per unit."
+        },
+        "stockQty": {
+          "type": "integer",
+          "description": "Current available inventory quantity."
+        },
+        "lowStockThreshold": {
+          "type": "integer",
+          "description": "Threshold at or below which a low-stock alert is displayed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) on last update."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "sku",
+        "category",
+        "unit",
+        "sellingPrice",
+        "costPrice",
+        "stockQty",
+        "lowStockThreshold",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "A regular shop customer with an optional credit tab balance.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Customer full name (1-80 chars)."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Customer phone number (0-25 chars)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes about customer preferences or delivery details (0-250 chars)."
+        },
+        "balanceDue": {
+          "type": "number",
+          "description": "Outstanding credit balance owed by the customer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) on last update."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "phone",
+        "balanceDue",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "A completed counter checkout transaction receipt.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "receiptNumber": {
+          "type": "string",
+          "description": "Human-readable receipt identifier (1-30 chars)."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (1-50) of sold line item maps."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total unit quantity across all line items."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Pre-discount sum of line totals."
+        },
+        "discount": {
+          "type": "number",
+          "description": "Discount amount applied to the sale."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Final net total charged for the sale."
+        },
+        "estimatedProfit": {
+          "type": "number",
+          "description": "Estimated gross profit after cost of goods and discount."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": [
+            "CASH",
+            "CARD",
+            "DIGITAL",
+            "CREDIT"
+          ],
+          "description": "Payment tender type."
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Optional referenced Customer document ID (required for CREDIT sales)."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Optional customer display name snapshot."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional sale memo (0-200 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when the sale was recorded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) on last update."
+        }
+      },
+      "required": [
+        "userId",
+        "receiptNumber",
+        "items",
+        "itemCount",
+        "subtotal",
+        "discount",
+        "totalAmount",
+        "estimatedProfit",
+        "paymentMethod",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "A credit charge or repayment recorded against a customer tab.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Referenced Customer document ID."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer display name snapshot."
+        },
+        "entryType": {
+          "type": "string",
+          "enum": [
+            "CHARGE",
+            "PAYMENT"
+          ],
+          "description": "Whether the entry adds to balanceDue (CHARGE) or settles balanceDue (PAYMENT)."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive monetary amount of the ledger movement."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional memo describing the payment or charge (0-200 chars)."
+        },
+        "saleId": {
+          "type": "string",
+          "description": "Optional linked Sale document ID for credit checkout entries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when recorded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) on last update."
+        }
+      },
+      "required": [
+        "userId",
+        "customerId",
+        "customerName",
+        "entryType",
+        "amount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/ShopProfile"
+      },
+      "description": "Shopkeeper profile and currency settings."
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/Product"
+      },
+      "description": "Shopkeeper product catalog and stock levels."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Customer directory and credit tab balances."
+    },
+    "/users/{userId}/sales/{saleId}": {
+      "schema": {
+        "$ref": "#/entities/Sale"
+      },
+      "description": "Immutable completed counter sale receipts."
+    },
+    "/users/{userId}/ledgerEntries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/LedgerEntry"
+      },
+      "description": "Customer credit tab charge and payment ledger entries."
+    }
+  }
+}

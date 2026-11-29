@@ -1,0 +1,78 @@
+<resources>
+    <string name="app_name">ShopKeep</string>
+
+    <!-- Auth Screen -->
+    <string name="auth_tagline">Your neighborhood shop counter, inventory &amp; ledger in one calm place.</string>
+    <string name="auth_feature_pos">Fast counter checkout with instant stock updates</string>
+    <string name="auth_feature_stock">Live inventory tracking with low-stock alerts</string>
+    <string name="auth_feature_ledger">Customer credit tabs &amp; cloud-backed receipts</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_signing_in">Signing in…</string>
+    <string name="auth_cloud_note">Data syncs securely to your Google account</string>
+
+    <!-- Navigation -->
+    <string name="nav_overview">Overview</string>
+    <string name="nav_pos">Counter</string>
+    <string name="nav_stock">Stock</string>
+    <string name="nav_ledger">Ledger</string>
+
+    <!-- Overview -->
+    <string name="overview_today_revenue">Today\'s Revenue</string>
+    <string name="overview_sales_count">Sales</string>
+    <string name="overview_est_profit">Est. Profit</string>
+    <string name="overview_receivables">Credit Due</string>
+    <string name="overview_quick_sale">New Sale</string>
+    <string name="overview_quick_product">Add Item</string>
+    <string name="overview_quick_customer">Add Customer</string>
+    <string name="overview_low_stock_title">Low Stock Alerts</string>
+    <string name="overview_recent_sales_title">Recent Sales</string>
+    <string name="overview_restock_ten">+10 Restock</string>
+    <string name="overview_no_sales_yet">No sales recorded yet. Tap New Sale to ring up your first order.</string>
+    <string name="overview_stock_healthy">All shelves are well-stocked right now.</string>
+
+    <!-- POS / Counter -->
+    <string name="pos_title">Counter POS</string>
+    <string name="pos_search_hint">Search items or SKU…</string>
+    <string name="pos_checkout">Checkout</string>
+    <string name="pos_clear_cart">Clear</string>
+    <string name="pos_complete_sale">Complete Sale</string>
+    <string name="pos_discount_label">Discount</string>
+    <string name="pos_note_label">Sale Note (Optional)</string>
+    <string name="pos_select_customer">Select Customer</string>
+    <string name="pos_credit_customer_required">Choose a customer to put this sale on their credit tab.</string>
+    <string name="pos_empty_title">Ready to Ring Up Sales</string>
+    <string name="pos_empty_subtitle">Add products in Stock first so they appear here for one-tap checkout.</string>
+
+    <!-- Inventory / Stock -->
+    <string name="stock_title">Inventory</string>
+    <string name="stock_add_product">Add Product</string>
+    <string name="stock_edit_product">Edit Product</string>
+    <string name="stock_total_skus">Items</string>
+    <string name="stock_total_value">Retail Value</string>
+    <string name="stock_low_count">Low Stock</string>
+    <string name="stock_low_only">Low Stock Only</string>
+    <string name="stock_empty_title">Your Shelves Are Empty</string>
+    <string name="stock_empty_subtitle">Add your first item with price and stock count to start selling.</string>
+
+    <!-- Ledger & Sales -->
+    <string name="ledger_title">Ledger &amp; History</string>
+    <string name="ledger_tab_customers">Customers</string>
+    <string name="ledger_tab_sales">Sales History</string>
+    <string name="ledger_total_receivable">Total Credit Receivable</string>
+    <string name="ledger_add_customer">Add Customer</string>
+    <string name="ledger_record_payment">Record Payment</string>
+    <string name="ledger_add_charge">Add Charge</string>
+    <string name="ledger_no_customers">No customers saved yet. Add regulars to track credit tabs and payments.</string>
+    <string name="ledger_no_sales">No sales match this filter yet.</string>
+
+    <!-- Settings & Common -->
+    <string name="shop_settings">Shop Settings</string>
+    <string name="sign_out">Sign out</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close</string>
+    <string name="retry">Retry</string>
+    <string name="receipt_title">Digital Receipt</string>
+    <string name="void_receipt">Delete Receipt</string>
+</resources>
