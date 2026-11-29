@@ -16,4 +16,9 @@
 local.properties
 .env
 debug.keystore
+*.jks
+*.keystore
 *-debug.log
+.antigravity/
+.vscode/
+app/google-services.json
