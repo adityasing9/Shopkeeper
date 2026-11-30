@@ -4,6 +4,7 @@ import com.example.data.PaymentMethod
 import com.example.data.Sale
 import com.example.data.SaleItem
 import com.example.data.ShopProfile
+import com.example.ui.components.Code128Encoder
 import com.example.ui.components.formatReceiptText
 import com.google.firebase.Timestamp
 import org.junit.Assert.assertFalse
@@ -14,7 +15,7 @@ import java.util.Date
 class ReceiptFormatterTest {
 
     @Test
-    fun formatReceiptText_withOfficialProfile_includesBusinessHeaderAndTotals() {
+    fun formatReceiptText_withCashAndChange_matchesThermalReceiptStyle() {
         val profile = ShopProfile(
             shopName = "Corner Mart",
             ownerName = "Aadi",
@@ -22,7 +23,7 @@ class ReceiptFormatterTest {
             shopAddress = "12 Market Street, Pune",
             shopPhone = "+91 98765 43210",
             taxId = "27AABCU9603R1ZM",
-            billFooter = "Goods once sold cannot be returned."
+            billFooter = "THANK YOU"
         )
         val sale = Sale(
             id = "sale-1",
@@ -30,51 +31,44 @@ class ReceiptFormatterTest {
             items = listOf(
                 SaleItem(
                     productId = "p1",
-                    productName = "Organic Milk",
-                    unitPrice = 4.5,
-                    quantity = 2,
-                    lineTotal = 9.0
+                    productName = "Chicken Soup",
+                    unitPrice = 45.0,
+                    quantity = 1,
+                    lineTotal = 45.0
                 ),
                 SaleItem(
                     productId = "p2",
-                    productName = "Sourdough Bread",
-                    unitPrice = 3.0,
-                    quantity = 1,
-                    lineTotal = 3.0
+                    productName = "Tomato Soup",
+                    unitPrice = 7.5,
+                    quantity = 2,
+                    lineTotal = 15.0
                 )
             ),
             itemCount = 3,
-            subtotal = 12.0,
-            discount = 1.5,
-            totalAmount = 10.5,
+            subtotal = 60.0,
+            discount = 0.0,
+            totalAmount = 60.0,
+            cashTendered = 100.0,
+            changeAmount = 40.0,
             paymentMethod = PaymentMethod.CASH.wireValue,
             customerName = "Rahul",
-            note = "Leave at counter",
             createdAt = Timestamp(Date(1_700_000_000_000L))
         )
 
         val text = formatReceiptText(sale, profile)
 
-        assertTrue(text.contains("OFFICIAL BILL / INVOICE"))
-        assertTrue(text.contains("CORNER MART"))
-        assertTrue(text.contains("12 Market Street, Pune"))
-        assertTrue(text.contains("Tel: +91 98765 43210"))
-        assertTrue(text.contains("Tax ID / GSTIN: 27AABCU9603R1ZM"))
-        assertTrue(text.contains("Bill No. : SK-000123"))
-        assertTrue(text.contains("Payment  : Cash (PAID)"))
-        assertTrue(text.contains("Billed To: Rahul"))
-        assertTrue(text.contains("Cashier  : Aadi"))
-        assertTrue(text.contains("1. Organic Milk"))
-        assertTrue(text.contains("2 x $4.50  =  $9.00"))
-        assertTrue(text.contains("Subtotal   : $12.00"))
-        assertTrue(text.contains("Discount   : -$1.50"))
-        assertTrue(text.contains("GRAND TOTAL: $10.50"))
-        assertTrue(text.contains("Note: Leave at counter"))
-        assertTrue(text.contains("Goods once sold cannot be returned."))
+        assertTrue(text.contains("RECEIPT"))
+        assertTrue(text.contains("Corner Mart"))
+        assertTrue(text.contains("1x Chicken Soup   $45.00"))
+        assertTrue(text.contains("2x Tomato Soup   $15.00"))
+        assertTrue(text.contains("TOTAL AMOUNT: $60.00"))
+        assertTrue(text.contains("CASH:   $100.00"))
+        assertTrue(text.contains("CHANGE: $40.00"))
+        assertTrue(text.contains("THANK YOU"))
     }
 
     @Test
-    fun formatReceiptText_omitsOptionalFieldsWhenAbsent() {
+    fun formatReceiptText_withoutCashTendered_showsPaymentMethod() {
         val sale = Sale(
             receiptNumber = "SK-000124",
             items = listOf(
@@ -88,18 +82,27 @@ class ReceiptFormatterTest {
             subtotal = 2.0,
             discount = 0.0,
             totalAmount = 2.0,
-            paymentMethod = PaymentMethod.CREDIT.wireValue,
+            paymentMethod = PaymentMethod.DIGITAL.wireValue,
             createdAt = Timestamp(Date(1_700_000_000_000L))
         )
 
         val text = formatReceiptText(sale, shopName = "", currencySymbol = "₹")
 
-        assertTrue(text.contains("SHOPKEEP"))
-        assertTrue(text.contains("Payment  : Credit Tab (CREDIT DUE)"))
-        assertTrue(text.contains("Billed To: Walk-in Customer"))
-        assertTrue(text.contains("GRAND TOTAL: ₹2.00"))
-        assertFalse(text.contains("Discount"))
-        assertFalse(text.contains("Tax ID"))
-        assertFalse(text.contains("Note:"))
+        assertTrue(text.contains("ShopKeep"))
+        assertTrue(text.contains("1x Water Bottle   ₹2.00"))
+        assertTrue(text.contains("TOTAL AMOUNT: ₹2.00"))
+        assertTrue(text.contains("PAYMENT: DIGITAL"))
+        assertFalse(text.contains("CHANGE:"))
+        assertFalse(text.contains("DISCOUNT:"))
+    }
+
+    @Test
+    fun code128Encoder_producesValidStartAndStopModules() {
+        val modules = Code128Encoder.encode("SK-000123")
+        // Start B (11) + 9 chars (9*11) + checksum (11) + stop (13) = 134 modules
+        assertTrue(modules.size == 134)
+        // Starts with bar (true) and ends with bar (true)
+        assertTrue(modules.first())
+        assertTrue(modules.last())
     }
 }

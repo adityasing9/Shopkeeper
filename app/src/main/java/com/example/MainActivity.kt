@@ -277,13 +277,14 @@ private fun ShopKeepShell(
                             onIncrementCart = viewModel::incrementCart,
                             onDecrementCart = viewModel::decrementCart,
                             onClearCart = viewModel::clearCart,
-                            onCompleteSale = { products, discount, method, customer, note, onDone ->
+                            onCompleteSale = { products, discount, method, customer, note, cashTendered, onDone ->
                                 viewModel.completeSale(
                                     products = products,
                                     discount = discount,
                                     paymentMethod = method,
                                     customer = customer,
                                     note = note,
+                                    cashTendered = cashTendered,
                                     onComplete = { completedSale ->
                                         onDone(completedSale)
                                         selectedReceipt = completedSale

@@ -105,6 +105,7 @@ fun PosScreen(
         paymentMethod: PaymentMethod,
         customer: Customer?,
         note: String?,
+        cashTendered: Double,
         onDone: (Sale) -> Unit
     ) -> Unit,
     onScanCodeToCart: (ScannedProductPayload, List<Product>) -> PosScanFeedback,
@@ -426,8 +427,8 @@ fun PosScreen(
                 isSubmitting = isSubmitting,
                 onIncrement = onIncrementCart,
                 onDecrement = onDecrementCart,
-                onComplete = { discount, method, customer, note ->
-                    onCompleteSale(products, discount, method, customer, note) {
+                onComplete = { discount, method, customer, note, cashTendered ->
+                    onCompleteSale(products, discount, method, customer, note, cashTendered) {
                         showCheckoutSheet = false
                     }
                 }
@@ -570,7 +571,7 @@ private fun CheckoutSheetContent(
     isSubmitting: Boolean,
     onIncrement: (Product) -> Unit,
     onDecrement: (String) -> Unit,
-    onComplete: (discount: Double, paymentMethod: PaymentMethod, customer: Customer?, note: String?) -> Unit
+    onComplete: (discount: Double, paymentMethod: PaymentMethod, customer: Customer?, note: String?, cashTendered: Double) -> Unit
 ) {
     val productMap = remember(products) { products.associateBy { it.id } }
     val cartItems = remember(cart, productMap) {
@@ -581,12 +582,23 @@ private fun CheckoutSheetContent(
     val subtotal = cartItems.sumOf { (p, q) -> p.sellingPrice * q }
 
     var discountText by remember { mutableStateOf("") }
+    var cashTenderedText by remember { mutableStateOf("") }
     var selectedMethod by remember { mutableStateOf(PaymentMethod.CASH) }
     var selectedCustomerId by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf("") }
 
     val parsedDiscount = (discountText.toDoubleOrNull() ?: 0.0).coerceIn(0.0, subtotal)
     val grandTotal = (subtotal - parsedDiscount).coerceAtLeast(0.0)
+    val parsedCashTendered = if (selectedMethod == PaymentMethod.CASH) {
+        (cashTenderedText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+    } else {
+        0.0
+    }
+    val changeDue = if (parsedCashTendered >= grandTotal && parsedCashTendered > 0.0) {
+        parsedCashTendered - grandTotal
+    } else {
+        0.0
+    }
     val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
     val canComplete = cartItems.isNotEmpty() &&
         !isSubmitting &&
@@ -729,7 +741,7 @@ private fun CheckoutSheetContent(
             }
         }
 
-        // Discount & Note
+        // Discount, Cash Received & Note
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = discountText,
@@ -741,15 +753,80 @@ private fun CheckoutSheetContent(
                     .weight(1f)
                     .testTag("checkout_discount_input")
             )
-            OutlinedTextField(
-                value = note,
-                onValueChange = { if (it.length <= 200) note = it },
-                label = { Text(stringResource(R.string.pos_note_label)) },
-                singleLine = true,
-                modifier = Modifier
-                    .weight(1.4f)
-                    .testTag("checkout_note_input")
-            )
+            if (selectedMethod == PaymentMethod.CASH) {
+                OutlinedTextField(
+                    value = cashTenderedText,
+                    onValueChange = { if (it.length <= 10) cashTenderedText = it },
+                    label = { Text("Cash Received ($currencySymbol)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("checkout_cash_received_input")
+                )
+            } else {
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { if (it.length <= 200) note = it },
+                    label = { Text(stringResource(R.string.pos_note_label)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .testTag("checkout_note_input")
+                )
+            }
+        }
+
+        if (selectedMethod == PaymentMethod.CASH) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { if (it.length <= 200) note = it },
+                    label = { Text(stringResource(R.string.pos_note_label)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("checkout_note_input")
+                )
+                if (parsedCashTendered > 0.0) {
+                    Surface(
+                        color = if (parsedCashTendered >= grandTotal) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.errorContainer
+                        },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text(
+                                text = if (parsedCashTendered >= grandTotal) "Change" else "Short",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (parsedCashTendered >= grandTotal) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                }
+                            )
+                            Text(
+                                text = formatMoney(
+                                    if (parsedCashTendered >= grandTotal) changeDue else grandTotal - parsedCashTendered,
+                                    currencySymbol
+                                ),
+                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = if (parsedCashTendered >= grandTotal) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -774,7 +851,15 @@ private fun CheckoutSheetContent(
                 )
             }
             Button(
-                onClick = { onComplete(parsedDiscount, selectedMethod, selectedCustomer, note) },
+                onClick = {
+                    onComplete(
+                        parsedDiscount,
+                        selectedMethod,
+                        selectedCustomer,
+                        note,
+                        parsedCashTendered
+                    )
+                },
                 enabled = canComplete,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(

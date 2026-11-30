@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,14 +49,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.PaymentMethod
 import com.example.data.ProductCategory
@@ -289,145 +294,269 @@ fun ReceiptDetailDialog(
     val currencySymbol = profile.currencySymbol.ifBlank { "$" }
     var confirmDelete by remember { mutableStateOf(false) }
 
+    val paperInk = Color(0xFF1F2328)
+    val paperMuted = Color(0xFF5F6771)
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Receipt,
-                    contentDescription = "Receipt icon",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-        },
-        title = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = shopName,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${sale.receiptNumber} • ${formatSaleTimestamp(sale.createdAt)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    PaymentBadge(method = sale.paymentMethodEnum())
-                    if (!sale.customerName.isNullOrBlank()) {
-                        Text(
-                            text = sale.customerName,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                sale.items.forEach { item ->
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
+                // Classic Thermal POS Paper Receipt Card
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFFFCFCFD))
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        ReceiptDashedLine(doubleLine = true)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "RECEIPT",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.sp,
+                            color = paperInk
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        ReceiptDashedLine(doubleLine = true)
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Text(
+                            text = shopName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = paperInk,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (profile.shopAddress.isNotBlank()) {
                             Text(
-                                text = item.productName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = "${item.quantity} × ${formatMoney(item.unitPrice, currencySymbol)}",
+                                text = profile.shopAddress.trim(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = paperMuted,
+                                textAlign = TextAlign.Center
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
+                        val contactLine = listOfNotNull(
+                            profile.shopPhone.trim().takeIf { it.isNotEmpty() },
+                            profile.taxId.trim().takeIf { it.isNotEmpty() }?.let { "Tax ID: $it" }
+                        ).joinToString(" • ")
+                        if (contactLine.isNotEmpty()) {
+                            Text(
+                                text = contactLine,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = paperMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                         Text(
-                            text = formatMoney(item.lineTotal, currencySymbol),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-                            fontWeight = FontWeight.SemiBold
+                            text = "${sale.receiptNumber} • ${formatSaleTimestamp(sale.createdAt)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = paperMuted,
+                            textAlign = TextAlign.Center
+                        )
+                        if (!sale.customerName.isNullOrBlank()) {
+                            Text(
+                                text = "Customer: ${sale.customerName}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = paperMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        ReceiptDashedLine(doubleLine = false)
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Item rows: "1x Item Name      $45.00"
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            sale.items.forEach { item ->
+                                Row(
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "${item.quantity}x ${item.productName}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = paperInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = formatMoney(item.lineTotal, currencySymbol),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily
+                                        ),
+                                        color = paperInk
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        ReceiptDashedLine(doubleLine = false)
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        if (sale.discount > 0.0) {
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("SUBTOTAL", style = MaterialTheme.typography.labelMedium, color = paperMuted)
+                                Text(
+                                    formatMoney(sale.subtotal, currencySymbol),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                                    color = paperMuted
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("DISCOUNT", style = MaterialTheme.typography.labelMedium, color = paperMuted)
+                                Text(
+                                    "-${formatMoney(sale.discount, currencySymbol)}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                                    color = paperMuted
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "TOTAL AMOUNT",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = paperInk
+                            )
+                            Text(
+                                text = formatMoney(sale.totalAmount, currencySymbol),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = paperInk
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        ReceiptDashedLine(doubleLine = false)
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        if (sale.paymentMethodEnum() == com.example.data.PaymentMethod.CASH && sale.cashTendered > 0.0) {
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("CASH", style = MaterialTheme.typography.labelMedium, color = paperMuted)
+                                Text(
+                                    formatMoney(sale.cashTendered, currencySymbol),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                                    color = paperMuted
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("CHANGE", style = MaterialTheme.typography.labelMedium, color = paperMuted)
+                                Text(
+                                    formatMoney(sale.changeAmount, currencySymbol),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                                    color = paperMuted
+                                )
+                            }
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("PAYMENT", style = MaterialTheme.typography.labelMedium, color = paperMuted)
+                                Text(
+                                    sale.paymentMethodEnum().label.uppercase(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = paperInk
+                                )
+                            }
+                        }
+
+                        if (!sale.note.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Note: ${sale.note}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = paperMuted,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        ReceiptDashedLine(doubleLine = false)
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val thankYouText = profile.billFooter.trim()
+                            .takeIf { it.isNotEmpty() && !it.equals("Thank you for your business!", ignoreCase = true) }
+                            ?: "THANK YOU"
+                        Text(
+                            text = thankYouText.uppercase(),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp,
+                            color = paperInk,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        ReceiptDashedLine(doubleLine = false)
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        ReceiptBarcodeView(
+                            code = sale.receiptNumber.ifBlank { "SK-000000" },
+                            modifier = Modifier
+                                .fillMaxWidth(0.86f)
+                                .height(38.dp)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = sale.receiptNumber,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                            color = paperMuted
                         )
                     }
-                }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Subtotal", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        formatMoney(sale.subtotal, currencySymbol),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily)
+                    // Serrated paper bottom edge
+                    ReceiptSerratedEdge(
+                        paperColor = Color(0xFFFCFCFD),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
                     )
-                }
-                if (sale.discount > 0.0) {
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Discount", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
-                        Text(
-                            "-${formatMoney(sale.discount, currencySymbol)}",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Total Paid", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        formatMoney(sale.totalAmount, currencySymbol),
-                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                if (!sale.note.isNullOrBlank()) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Note: ${sale.note}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
                 }
 
                 if (!confirmDelete) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedButton(
                             onClick = { printReceipt(context, sale, profile) },
@@ -463,7 +592,6 @@ fun ReceiptDetailDialog(
                 }
 
                 if (confirmDelete) {
-                    Spacer(modifier = Modifier.height(4.dp))
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
                         shape = RoundedCornerShape(12.dp),
@@ -518,4 +646,53 @@ fun ReceiptDetailDialog(
             }
         }
     )
+}
+
+@Composable
+private fun ReceiptDashedLine(doubleLine: Boolean) {
+    val lineColor = Color(0xFF7B848E)
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(if (doubleLine) 6.dp else 2.dp)
+    ) {
+        val effect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+        drawLine(
+            color = lineColor,
+            start = Offset(0f, 1f),
+            end = Offset(size.width, 1f),
+            strokeWidth = 2f,
+            pathEffect = effect
+        )
+        if (doubleLine) {
+            drawLine(
+                color = lineColor,
+                start = Offset(0f, size.height - 1f),
+                end = Offset(size.width, size.height - 1f),
+                strokeWidth = 2f,
+                pathEffect = effect
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReceiptSerratedEdge(
+    paperColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val toothCount = 18
+        val toothWidth = size.width / toothCount
+        val path = Path().apply {
+            moveTo(0f, 0f)
+            for (i in 0 until toothCount) {
+                val startX = i * toothWidth
+                lineTo(startX + toothWidth / 2f, size.height)
+                lineTo(startX + toothWidth, 0f)
+            }
+            close()
+        }
+        drawPath(path = path, color = paperColor)
+    }
 }

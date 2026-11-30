@@ -352,6 +352,7 @@ class ShopViewModel(
         paymentMethod: PaymentMethod,
         customer: Customer?,
         note: String?,
+        cashTendered: Double = 0.0,
         onComplete: (Sale) -> Unit = {}
     ) {
         val currentCart = _cart.value
@@ -374,7 +375,8 @@ class ShopViewModel(
                 discount = discount,
                 paymentMethod = paymentMethod,
                 customer = customer,
-                note = note
+                note = note,
+                cashTendered = cashTendered
             )
             _isSubmitting.value = false
             result.onSuccess { sale ->

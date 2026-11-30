@@ -546,7 +546,8 @@ class ShopRepository(
         discount: Double,
         paymentMethod: PaymentMethod,
         customer: Customer?,
-        note: String?
+        note: String?,
+        cashTendered: Double = 0.0
     ): Result<Sale> {
         val path = "users/$userId/sales"
         return try {
@@ -585,6 +586,16 @@ class ShopRepository(
             val subtotal = roundCurrency(validEntries.entries.sumOf { (p, q) -> p.sellingPrice * q })
             val clampedDiscount = roundCurrency(discount.coerceIn(0.0, subtotal))
             val totalAmount = roundCurrency((subtotal - clampedDiscount).coerceAtLeast(0.0))
+            val cleanCashTendered = if (paymentMethod == PaymentMethod.CASH && cashTendered > 0.0) {
+                roundCurrency(cashTendered.coerceAtLeast(totalAmount))
+            } else {
+                0.0
+            }
+            val changeAmount = if (cleanCashTendered > 0.0) {
+                roundCurrency((cleanCashTendered - totalAmount).coerceAtLeast(0.0))
+            } else {
+                0.0
+            }
             val totalCost = roundCurrency(validEntries.entries.sumOf { (p, q) -> p.costPrice * q })
             val estimatedProfit = roundCurrency(totalAmount - totalCost)
             val receiptNumber = "SK-${(System.currentTimeMillis() % 1_000_000L).toString().padStart(6, '0')}"
@@ -601,6 +612,8 @@ class ShopRepository(
                 "subtotal" to subtotal,
                 "discount" to clampedDiscount,
                 "totalAmount" to totalAmount,
+                "cashTendered" to cleanCashTendered,
+                "changeAmount" to changeAmount,
                 "estimatedProfit" to estimatedProfit,
                 "paymentMethod" to paymentMethod.wireValue,
                 "customerId" to customer?.id?.takeIf { it.isNotBlank() },
@@ -660,6 +673,8 @@ class ShopRepository(
                 subtotal = subtotal,
                 discount = clampedDiscount,
                 totalAmount = totalAmount,
+                cashTendered = cleanCashTendered,
+                changeAmount = changeAmount,
                 estimatedProfit = estimatedProfit,
                 paymentMethod = paymentMethod.wireValue,
                 customerId = customer?.id?.takeIf { it.isNotBlank() },

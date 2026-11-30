@@ -122,6 +122,8 @@ data class Sale(
     val subtotal: Double = 0.0,
     val discount: Double = 0.0,
     val totalAmount: Double = 0.0,
+    val cashTendered: Double = 0.0,
+    val changeAmount: Double = 0.0,
     val estimatedProfit: Double = 0.0,
     val paymentMethod: String = PaymentMethod.CASH.wireValue,
     val customerId: String? = null,

@@ -4,8 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
-import android.graphics.RectF
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.os.Bundle
@@ -24,7 +25,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * Formats a [Sale] into an official plain-text shop bill suitable for messaging apps and email.
+ * Formats a [Sale] into a classic thermal-style plain-text receipt for messaging apps and email.
  */
 fun formatReceiptText(
     sale: Sale,
@@ -32,41 +33,40 @@ fun formatReceiptText(
 ): String = buildString {
     val cleanShop = profile.shopName.trim().ifBlank { "ShopKeep" }
     val currency = profile.currencySymbol.ifBlank { "$" }
-    val status = if (sale.paymentMethodEnum() == PaymentMethod.CREDIT) "CREDIT DUE" else "PAID"
 
-    appendLine("========================================")
-    appendLine("         OFFICIAL BILL / INVOICE        ")
-    appendLine("========================================")
-    appendLine(cleanShop.uppercase())
+    appendLine("--------------------------------")
+    appendLine("            RECEIPT             ")
+    appendLine("--------------------------------")
+    appendLine(cleanShop)
     if (profile.shopAddress.isNotBlank()) appendLine(profile.shopAddress.trim())
     if (profile.shopPhone.isNotBlank()) appendLine("Tel: ${profile.shopPhone.trim()}")
-    if (profile.taxId.isNotBlank()) appendLine("Tax ID / GSTIN: ${profile.taxId.trim()}")
-    appendLine("----------------------------------------")
-    appendLine("Bill No. : ${sale.receiptNumber}")
-    appendLine("Date     : ${formatSaleTimestamp(sale.createdAt)}")
-    appendLine("Payment  : ${sale.paymentMethodEnum().label} ($status)")
-    appendLine("Billed To: ${sale.customerName?.trim()?.takeIf { it.isNotEmpty() } ?: "Walk-in Customer"}")
-    if (profile.ownerName.isNotBlank()) appendLine("Cashier  : ${profile.ownerName.trim()}")
-    appendLine("----------------------------------------")
-    sale.items.forEachIndexed { index, item ->
-        appendLine("${index + 1}. ${item.productName}")
-        val qtyRate = "   ${item.quantity} x ${formatMoney(item.unitPrice, currency)}"
-        val total = formatMoney(item.lineTotal, currency)
-        appendLine("$qtyRate  =  $total")
+    if (profile.taxId.isNotBlank()) appendLine("Tax ID: ${profile.taxId.trim()}")
+    appendLine("${sale.receiptNumber} • ${formatSaleTimestamp(sale.createdAt)}")
+    if (!sale.customerName.isNullOrBlank()) {
+        appendLine("Customer: ${sale.customerName.trim()}")
     }
-    appendLine("----------------------------------------")
-    appendLine("Total Items: ${sale.itemCount.takeIf { it > 0 } ?: sale.items.sumOf { it.quantity }}")
-    appendLine("Subtotal   : ${formatMoney(sale.subtotal, currency)}")
+    appendLine("--------------------------------")
+    sale.items.forEach { item ->
+        appendLine("${item.quantity}x ${item.productName}   ${formatMoney(item.lineTotal, currency)}")
+    }
+    appendLine("--------------------------------")
     if (sale.discount > 0.0) {
-        appendLine("Discount   : -${formatMoney(sale.discount, currency)}")
+        appendLine("SUBTOTAL: ${formatMoney(sale.subtotal, currency)}")
+        appendLine("DISCOUNT: -${formatMoney(sale.discount, currency)}")
     }
-    appendLine("GRAND TOTAL: ${formatMoney(sale.totalAmount, currency)}")
+    appendLine("TOTAL AMOUNT: ${formatMoney(sale.totalAmount, currency)}")
+    appendLine("--------------------------------")
+    if (sale.paymentMethodEnum() == PaymentMethod.CASH && sale.cashTendered > 0.0) {
+        appendLine("CASH:   ${formatMoney(sale.cashTendered, currency)}")
+        appendLine("CHANGE: ${formatMoney(sale.changeAmount, currency)}")
+    } else {
+        appendLine("PAYMENT: ${sale.paymentMethodEnum().label.uppercase()}")
+    }
     if (!sale.note.isNullOrBlank()) {
-        appendLine("----------------------------------------")
         appendLine("Note: ${sale.note.trim()}")
     }
-    appendLine("========================================")
-    append(profile.billFooter.trim().ifBlank { "Thank you for your business!" })
+    appendLine("--------------------------------")
+    append(profile.billFooter.trim().ifBlank { "THANK YOU" })
 }
 
 /**
@@ -86,7 +86,7 @@ fun formatReceiptText(
 )
 
 /**
- * Opens the Android share sheet with a formatted official bill copy.
+ * Opens the Android share sheet with a formatted plain-text receipt.
  */
 fun shareReceiptText(
     context: Context,
@@ -97,14 +97,14 @@ fun shareReceiptText(
     val body = formatReceiptText(sale, profile)
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "$cleanShop Bill ${sale.receiptNumber}")
+        putExtra(Intent.EXTRA_SUBJECT, "$cleanShop Receipt ${sale.receiptNumber}")
         putExtra(Intent.EXTRA_TEXT, body)
     }
-    context.startActivity(Intent.createChooser(sendIntent, "Share Bill ${sale.receiptNumber}"))
+    context.startActivity(Intent.createChooser(sendIntent, "Share Receipt ${sale.receiptNumber}"))
 }
 
 /**
- * Launches Android's native print / Save-as-PDF dialog with an official shop invoice layout.
+ * Launches Android's native print / Save-as-PDF dialog with a classic thermal POS receipt layout.
  */
 fun printReceipt(
     context: Context,
@@ -112,7 +112,7 @@ fun printReceipt(
     profile: ShopProfile
 ) {
     val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
-    val jobName = "ShopKeep_Bill_${sale.receiptNumber.ifBlank { "Invoice" }}"
+    val jobName = "ShopKeep_Receipt_${sale.receiptNumber.ifBlank { "Bill" }}"
     val adapter = ReceiptPrintDocumentAdapter(
         context = context,
         sale = sale,
@@ -144,7 +144,7 @@ private class ReceiptPrintDocumentAdapter(
         printAttributes = newAttributes
         pdfDocument = PrintedPdfDocument(context, newAttributes)
 
-        val info = PrintDocumentInfo.Builder("Bill_${sale.receiptNumber}.pdf")
+        val info = PrintDocumentInfo.Builder("Receipt_${sale.receiptNumber}.pdf")
             .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
             .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
             .build()
@@ -159,7 +159,7 @@ private class ReceiptPrintDocumentAdapter(
     ) {
         val doc = pdfDocument ?: PrintedPdfDocument(context, printAttributes ?: PrintAttributes.Builder().build())
         try {
-            val renderedPages = renderInvoicePages(doc)
+            val renderedPages = renderThermalReceiptPages(doc)
             if (cancellationSignal?.isCanceled == true) {
                 callback.onWriteCancelled()
                 return
@@ -169,99 +169,92 @@ private class ReceiptPrintDocumentAdapter(
             }
             callback.onWriteFinished(arrayOf(PageRange(0, (renderedPages - 1).coerceAtLeast(0))))
         } catch (e: IOException) {
-            callback.onWriteFailed(e.message ?: "Failed to write bill PDF")
+            callback.onWriteFailed(e.message ?: "Failed to write receipt PDF")
         } finally {
             doc.close()
             pdfDocument = null
         }
     }
 
-    private fun renderInvoicePages(doc: PrintedPdfDocument): Int {
+    private fun renderThermalReceiptPages(doc: PrintedPdfDocument): Int {
         val shopName = profile.shopName.trim().ifBlank { "ShopKeep" }
         val currency = profile.currencySymbol.ifBlank { "$" }
-        val isCredit = sale.paymentMethodEnum() == PaymentMethod.CREDIT
-        val statusText = if (isCredit) "CREDIT DUE" else "PAID"
 
-        val outerMargin = 28f
-        val innerPad = 14f
-
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(180, 188, 198)
-            style = Paint.Style.STROKE
-            strokeWidth = 1f
-        }
-        val boxFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(245, 247, 250)
+        val paperBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(252, 252, 253)
             style = Paint.Style.FILL
         }
-        val headerFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(232, 236, 242)
-            style = Paint.Style.FILL
+        val paperBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(210, 214, 220)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.8f
         }
-        val badgeStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(45, 55, 72)
+        val dashedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(110, 118, 129)
             style = Paint.Style.STROKE
             strokeWidth = 1f
+            pathEffect = DashPathEffect(floatArrayOf(4f, 3.5f), 0f)
         }
-        val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(45, 55, 72)
-            textSize = 9f
+        val headingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(31, 35, 40)
+            textSize = 18f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.08f
         }
-        val shopTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(17, 24, 39)
-            textSize = 19f
+        val shopNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(31, 35, 40)
+            textSize = 11.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val centerMutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(75, 85, 99)
-            textSize = 10f
+            color = Color.rgb(95, 103, 113)
+            textSize = 9f
             textAlign = Paint.Align.CENTER
         }
-        val metaLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(75, 85, 99)
-            textSize = 10f
-        }
-        val metaValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(17, 24, 39)
-            textSize = 10f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val tableHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(31, 41, 55)
-            textSize = 9.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val tableHeaderRightPaint = Paint(tableHeaderPaint).apply {
-            textAlign = Paint.Align.RIGHT
-        }
-        val itemTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(17, 24, 39)
+        val itemPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(55, 62, 71)
             textSize = 10.5f
         }
         val monoRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(17, 24, 39)
+            color = Color.rgb(55, 62, 71)
+            textSize = 10.5f
+            typeface = Typeface.MONOSPACE
+            textAlign = Paint.Align.RIGHT
+        }
+        val boldLeftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(24, 28, 32)
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val boldRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(24, 28, 32)
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            textAlign = Paint.Align.RIGHT
+        }
+        val mutedLeftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(95, 103, 113)
+            textSize = 10f
+        }
+        val mutedRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(95, 103, 113)
             textSize = 10f
             typeface = Typeface.MONOSPACE
             textAlign = Paint.Align.RIGHT
         }
-        val grandTotalLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(17, 24, 39)
-            textSize = 12f
+        val thankYouPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(31, 35, 40)
+            textSize = 15f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.06f
         }
-        val grandTotalValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(17, 24, 39)
-            textSize = 12.5f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            textAlign = Paint.Align.RIGHT
-        }
-        val rowDividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(220, 225, 232)
-            strokeWidth = 0.75f
+        val barcodePaint = Paint().apply {
+            color = Color.rgb(31, 35, 40)
+            style = Paint.Style.FILL
+            isAntiAlias = false
         }
 
         var pageNumber = 0
@@ -270,208 +263,192 @@ private class ReceiptPrintDocumentAdapter(
         var pageWidth = canvas.width.toFloat()
         var pageHeight = canvas.height.toFloat()
 
-        var contentLeft = outerMargin + innerPad
-        var contentRight = pageWidth - outerMargin - innerPad
-        var contentWidth = contentRight - contentLeft
-        var y = outerMargin + innerPad + 8f
+        val receiptWidth = minOf(280f, pageWidth - 32f)
+        val paperLeft = (pageWidth - receiptWidth) / 2f
+        val paperRight = paperLeft + receiptWidth
+        val paperTop = 28f
+        val contentLeft = paperLeft + 18f
+        val contentRight = paperRight - 18f
+        val centerX = pageWidth / 2f
+        var y = paperTop + 18f
 
-        fun drawPageFrame() {
-            canvas.drawRect(
-                outerMargin,
-                outerMargin,
-                pageWidth - outerMargin,
-                pageHeight - outerMargin,
-                borderPaint
-            )
+        fun drawPaperBackground(bottomY: Float, serrated: Boolean) {
+            val path = Path().apply {
+                moveTo(paperLeft, paperTop)
+                lineTo(paperRight, paperTop)
+                lineTo(paperRight, bottomY)
+                if (serrated) {
+                    val toothWidth = 10f
+                    val toothHeight = 5f
+                    var x = paperRight
+                    while (x > paperLeft + 1f) {
+                        val nextX = (x - toothWidth).coerceAtLeast(paperLeft)
+                        val midX = (x + nextX) / 2f
+                        lineTo(midX, bottomY - toothHeight)
+                        lineTo(nextX, bottomY)
+                        x = nextX
+                    }
+                } else {
+                    lineTo(paperLeft, bottomY)
+                }
+                close()
+            }
+            canvas.drawPath(path, paperBgPaint)
+            canvas.drawPath(path, paperBorderPaint)
         }
 
-        fun drawTableHeader() {
-            val colIdxX = contentLeft + 6f
-            val colNameX = contentLeft + 26f
-            val colQtyX = contentRight - 148f
-            val colRateX = contentRight - 80f
-            val colAmtX = contentRight - 6f
-
-            canvas.drawRect(contentLeft, y, contentRight, y + 20f, headerFillPaint)
-            canvas.drawRect(contentLeft, y, contentRight, y + 20f, borderPaint)
-            val textY = y + 13.5f
-            canvas.drawText("#", colIdxX, textY, tableHeaderPaint)
-            canvas.drawText("ITEM DESCRIPTION", colNameX, textY, tableHeaderPaint)
-            canvas.drawText("QTY", colQtyX, textY, tableHeaderRightPaint)
-            canvas.drawText("RATE", colRateX, textY, tableHeaderRightPaint)
-            canvas.drawText("AMOUNT", colAmtX, textY, tableHeaderRightPaint)
-            y += 20f
+        // First pass on single/current page: compute if we need multi-page
+        fun drawDoubleDashed(yPos: Float) {
+            canvas.drawLine(contentLeft, yPos, contentRight, yPos, dashedPaint)
+            canvas.drawLine(contentLeft, yPos + 5f, contentRight, yPos + 5f, dashedPaint)
         }
 
-        fun startNextPage(withTableHeader: Boolean) {
+        fun drawSingleDashed(yPos: Float) {
+            canvas.drawLine(contentLeft, yPos, contentRight, yPos, dashedPaint)
+        }
+
+        // Draw tall paper background for full page first, then clip/finish cleanly
+        // Wait: drawing the receipt content on a clean white background box after measuring or per-page
+        // For clean rendering without two passes, draw a full-page thermal strip per page:
+        val maxContentBottom = pageHeight - 34f
+        drawPaperBackground(maxContentBottom, serrated = true)
+
+        fun startNextPage() {
             doc.finishPage(page)
             pageNumber++
             page = doc.startPage(pageNumber)
             canvas = page.canvas
             pageWidth = canvas.width.toFloat()
             pageHeight = canvas.height.toFloat()
-            contentLeft = outerMargin + innerPad
-            contentRight = pageWidth - outerMargin - innerPad
-            contentWidth = contentRight - contentLeft
-            drawPageFrame()
-            y = outerMargin + innerPad + 12f
-            canvas.drawText(
-                "$shopName  •  Bill ${sale.receiptNumber} (cont.)",
-                contentLeft,
-                y,
-                metaLabelPaint
-            )
+            drawPaperBackground(pageHeight - 34f, serrated = true)
+            y = paperTop + 20f
+            canvas.drawText("$shopName • ${sale.receiptNumber} (cont.)", centerX, y, centerMutedPaint)
+            y += 16f
+            drawSingleDashed(y)
             y += 14f
-            if (withTableHeader) {
-                drawTableHeader()
+        }
+
+        fun ensureSpace(needed: Float) {
+            if (y + needed > maxContentBottom - 14f) {
+                startNextPage()
             }
         }
 
-        fun ensureSpace(neededHeight: Float, withTableHeaderOnBreak: Boolean = false) {
-            if (y + neededHeight > pageHeight - outerMargin - innerPad) {
-                startNextPage(withTableHeaderOnBreak)
-            }
-        }
-
-        drawPageFrame()
-
-        // 1. Official Bill Badge + Shop Header
-        val centerX = pageWidth / 2f
-        val badgeRect = RectF(centerX - 72f, y - 6f, centerX + 72f, y + 12f)
-        canvas.drawRoundRect(badgeRect, 4f, 4f, boxFillPaint)
-        canvas.drawRoundRect(badgeRect, 4f, 4f, badgeStrokePaint)
-        canvas.drawText("OFFICIAL BILL", centerX, y + 6.5f, badgeTextPaint)
-        y += 30f
-
-        canvas.drawText(shopName, centerX, y, shopTitlePaint)
-        y += 15f
-
-        if (profile.shopAddress.isNotBlank()) {
-            canvas.drawText(profile.shopAddress.trim(), centerX, y, centerMutedPaint)
-            y += 13f
-        }
-        val contactParts = buildList {
-            if (profile.shopPhone.isNotBlank()) add("Tel: ${profile.shopPhone.trim()}")
-            if (profile.taxId.isNotBlank()) add("Tax ID: ${profile.taxId.trim()}")
-        }
-        if (contactParts.isNotEmpty()) {
-            canvas.drawText(contactParts.joinToString("   |   "), centerX, y, centerMutedPaint)
-            y += 13f
-        }
-        y += 6f
-
-        // 2. Two-column Invoice Metadata Box
-        val metaBoxHeight = if (profile.ownerName.isNotBlank()) 56f else 42f
-        canvas.drawRect(contentLeft, y, contentRight, y + metaBoxHeight, boxFillPaint)
-        canvas.drawRect(contentLeft, y, contentRight, y + metaBoxHeight, borderPaint)
-
-        val midX = contentLeft + contentWidth * 0.52f
-        val leftPad = contentLeft + 8f
-        val rightColX = midX + 8f
-        var metaY = y + 14f
-
-        canvas.drawText("Bill No.: ", leftPad, metaY, metaLabelPaint)
-        canvas.drawText(sale.receiptNumber, leftPad + 48f, metaY, metaValuePaint)
-        canvas.drawText("Billed To: ", rightColX, metaY, metaLabelPaint)
-        canvas.drawText(
-            clipTextToWidth(
-                sale.customerName?.trim()?.takeIf { it.isNotEmpty() } ?: "Walk-in Customer",
-                metaValuePaint,
-                contentRight - rightColX - 58f
-            ),
-            rightColX + 52f,
-            metaY,
-            metaValuePaint
-        )
-
-        metaY += 15f
-        canvas.drawText("Date: ", leftPad, metaY, metaLabelPaint)
-        canvas.drawText(formatSaleTimestamp(sale.createdAt), leftPad + 48f, metaY, metaValuePaint)
-        canvas.drawText("Payment: ", rightColX, metaY, metaLabelPaint)
-        canvas.drawText("${sale.paymentMethodEnum().label} ($statusText)", rightColX + 52f, metaY, metaValuePaint)
-
-        if (profile.ownerName.isNotBlank()) {
-            metaY += 15f
-            canvas.drawText("Cashier: ", leftPad, metaY, metaLabelPaint)
-            canvas.drawText(profile.ownerName.trim(), leftPad + 48f, metaY, metaValuePaint)
-        }
-        y += metaBoxHeight + 12f
-
-        // 3. Itemized Table
-        drawTableHeader()
-        val colIdxX = contentLeft + 6f
-        val colNameX = contentLeft + 26f
-        val colQtyX = contentRight - 148f
-        val colRateX = contentRight - 80f
-        val colAmtX = contentRight - 6f
-        val maxNameWidth = (colQtyX - 30f) - colNameX
-
-        sale.items.forEachIndexed { index, item ->
-            val rowHeight = 22f
-            ensureSpace(rowHeight, withTableHeaderOnBreak = true)
-            val rowTextY = y + 14.5f
-            canvas.drawText("${index + 1}", colIdxX, rowTextY, itemTextPaint)
-            canvas.drawText(
-                clipTextToWidth(item.productName, itemTextPaint, maxNameWidth),
-                colNameX,
-                rowTextY,
-                itemTextPaint
-            )
-            canvas.drawText(item.quantity.toString(), colQtyX, rowTextY, monoRightPaint)
-            canvas.drawText(formatMoney(item.unitPrice, currency), colRateX, rowTextY, monoRightPaint)
-            canvas.drawText(formatMoney(item.lineTotal, currency), colAmtX, rowTextY, monoRightPaint)
-
-            y += rowHeight
-            canvas.drawLine(contentLeft, y, contentRight, y, rowDividerPaint)
-        }
-
-        y += 10f
-
-        // 4. Summary & Totals Box (right-aligned)
-        val summaryHeight = if (sale.discount > 0.0) 80f else 62f
-        ensureSpace(summaryHeight + 64f, withTableHeaderOnBreak = false)
-
-        val summaryLeft = contentRight - 210f
-        val summaryValX = contentRight - 8f
-        val summaryLabelX = summaryLeft + 8f
-
-        val totalQty = sale.itemCount.takeIf { it > 0L } ?: sale.items.sumOf { it.quantity }
-        canvas.drawText("Total Qty: $totalQty", contentLeft, y + 14f, metaLabelPaint)
-
-        canvas.drawText("Subtotal", summaryLabelX, y + 14f, metaLabelPaint)
-        canvas.drawText(formatMoney(sale.subtotal, currency), summaryValX, y + 14f, monoRightPaint)
+        // 1. Top double dashed line + RECEIPT title + double dashed line
+        drawDoubleDashed(y)
+        y += 26f
+        canvas.drawText("RECEIPT", centerX, y, headingPaint)
+        y += 14f
+        drawDoubleDashed(y)
         y += 18f
 
+        // Shop name & optional details
+        canvas.drawText(shopName, centerX, y, shopNamePaint)
+        y += 12f
+        if (profile.shopAddress.isNotBlank()) {
+            canvas.drawText(profile.shopAddress.trim(), centerX, y, centerMutedPaint)
+            y += 11f
+        }
+        val contact = listOfNotNull(
+            profile.shopPhone.trim().takeIf { it.isNotEmpty() },
+            profile.taxId.trim().takeIf { it.isNotEmpty() }?.let { "Tax ID: $it" }
+        ).joinToString(" • ")
+        if (contact.isNotEmpty()) {
+            canvas.drawText(contact, centerX, y, centerMutedPaint)
+            y += 11f
+        }
+        canvas.drawText("${sale.receiptNumber}  •  ${formatSaleTimestamp(sale.createdAt)}", centerX, y, centerMutedPaint)
+        y += 10f
+        if (!sale.customerName.isNullOrBlank()) {
+            canvas.drawText("Customer: ${sale.customerName.trim()}", centerX, y, centerMutedPaint)
+            y += 11f
+        }
+        drawSingleDashed(y)
+        y += 16f
+
+        // 2. Item rows: "1x Chicken Soup       $ 45.00"
+        val maxItemWidth = (contentRight - contentLeft) - 72f
+        sale.items.forEach { item ->
+            ensureSpace(18f)
+            val label = "${item.quantity}x ${item.productName}"
+            canvas.drawText(clipTextToWidth(label, itemPaint, maxItemWidth), contentLeft, y, itemPaint)
+            canvas.drawText(formatMoney(item.lineTotal, currency), contentRight, y, monoRightPaint)
+            y += 16f
+        }
+
+        y += 2f
+        ensureSpace(90f)
+        drawSingleDashed(y)
+        y += 16f
+
+        // 3. Subtotal / Discount / TOTAL AMOUNT
         if (sale.discount > 0.0) {
-            canvas.drawText("Discount", summaryLabelX, y + 14f, metaLabelPaint)
-            canvas.drawText("-${formatMoney(sale.discount, currency)}", summaryValX, y + 14f, monoRightPaint)
-            y += 18f
+            canvas.drawText("SUBTOTAL", contentLeft, y, mutedLeftPaint)
+            canvas.drawText(formatMoney(sale.subtotal, currency), contentRight, y, mutedRightPaint)
+            y += 14f
+            canvas.drawText("DISCOUNT", contentLeft, y, mutedLeftPaint)
+            canvas.drawText("-${formatMoney(sale.discount, currency)}", contentRight, y, mutedRightPaint)
+            y += 15f
         }
 
-        // Grand Total highlight bar
-        canvas.drawRect(summaryLeft, y + 2f, contentRight, y + 28f, headerFillPaint)
-        canvas.drawRect(summaryLeft, y + 2f, contentRight, y + 28f, borderPaint)
-        canvas.drawText("GRAND TOTAL", summaryLabelX, y + 19f, grandTotalLabelPaint)
-        canvas.drawText(formatMoney(sale.totalAmount, currency), summaryValX, y + 19f, grandTotalValuePaint)
-        y += 40f
+        canvas.drawText("TOTAL AMOUNT", contentLeft, y, boldLeftPaint)
+        canvas.drawText(formatMoney(sale.totalAmount, currency), contentRight, y, boldRightPaint)
+        y += 10f
+        drawSingleDashed(y)
+        y += 16f
 
-        // 5. Note & Official Footer
+        // 4. CASH / CHANGE or Payment Method
+        if (sale.paymentMethodEnum() == PaymentMethod.CASH && sale.cashTendered > 0.0) {
+            canvas.drawText("CASH", contentLeft, y, mutedLeftPaint)
+            canvas.drawText(formatMoney(sale.cashTendered, currency), contentRight, y, mutedRightPaint)
+            y += 14f
+            canvas.drawText("CHANGE", contentLeft, y, mutedLeftPaint)
+            canvas.drawText(formatMoney(sale.changeAmount, currency), contentRight, y, mutedRightPaint)
+            y += 10f
+        } else {
+            canvas.drawText("PAYMENT", contentLeft, y, mutedLeftPaint)
+            canvas.drawText(sale.paymentMethodEnum().label.uppercase(), contentRight, y, mutedRightPaint)
+            y += 10f
+        }
+
         if (!sale.note.isNullOrBlank()) {
-            ensureSpace(26f)
-            canvas.drawText("Note: ${sale.note.trim()}", contentLeft, y, metaLabelPaint)
-            y += 18f
+            y += 4f
+            canvas.drawText(
+                clipTextToWidth("Note: ${sale.note.trim()}", mutedLeftPaint, contentRight - contentLeft),
+                contentLeft,
+                y,
+                mutedLeftPaint
+            )
+            y += 10f
         }
 
-        ensureSpace(50f)
-        canvas.drawLine(contentLeft, y, contentRight, y, rowDividerPaint)
-        y += 22f
+        drawSingleDashed(y)
+        y += 24f
 
-        val sigLineStart = contentRight - 140f
-        canvas.drawLine(sigLineStart, y, contentRight, y, borderPaint)
-        canvas.drawText("Authorized Signatory", sigLineStart + 22f, y + 12f, metaLabelPaint)
+        // 5. THANK YOU + Barcode
+        ensureSpace(88f)
+        val footerHeading = profile.billFooter.trim()
+            .takeIf { it.isNotEmpty() && !it.equals("Thank you for your business!", ignoreCase = true) }
+            ?: "THANK YOU"
+        canvas.drawText(footerHeading.uppercase(), centerX, y, thankYouPaint)
+        y += 14f
+        drawSingleDashed(y)
+        y += 14f
 
-        val footerText = profile.billFooter.trim().ifBlank { "Thank you for your business!" }
-        canvas.drawText(footerText, contentLeft, y, metaValuePaint)
+        val barcodeWidth = (contentRight - contentLeft) * 0.86f
+        val barcodeLeft = centerX - barcodeWidth / 2f
+        val barcodeHeight = 32f
+        drawReceiptBarcodeOnPdfCanvas(
+            canvas = canvas,
+            code = sale.receiptNumber.ifBlank { "SK-000000" },
+            left = barcodeLeft,
+            top = y,
+            width = barcodeWidth,
+            height = barcodeHeight,
+            paint = barcodePaint
+        )
+        y += barcodeHeight + 11f
+        canvas.drawText(sale.receiptNumber, centerX, y, centerMutedPaint)
 
         doc.finishPage(page)
         return pageNumber + 1
