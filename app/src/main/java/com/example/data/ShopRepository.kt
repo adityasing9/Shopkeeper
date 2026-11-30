@@ -217,33 +217,39 @@ class ShopRepository(
             val docRef = userDoc(uid)
             val existingSnap = docRef.get().await()
             if (existingSnap.exists()) {
-                docRef.update(
-                    mapOf(
-                        "shopName" to cleanShop,
-                        "ownerName" to cleanOwner,
-                        "currencySymbol" to cleanCurrency,
-                        "shopAddress" to cleanAddress,
-                        "shopPhone" to cleanPhone,
-                        "taxId" to cleanTaxId,
-                        "billFooter" to cleanFooter,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
+                val updates = mutableMapOf<String, Any>(
+                    "shopName" to cleanShop,
+                    "ownerName" to cleanOwner,
+                    "currencySymbol" to cleanCurrency,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                if (cleanAddress.isNotEmpty() || existingSnap.contains("shopAddress")) {
+                    updates["shopAddress"] = cleanAddress
+                }
+                if (cleanPhone.isNotEmpty() || existingSnap.contains("shopPhone")) {
+                    updates["shopPhone"] = cleanPhone
+                }
+                if (cleanTaxId.isNotEmpty() || existingSnap.contains("taxId")) {
+                    updates["taxId"] = cleanTaxId
+                }
+                if (cleanFooter != "Thank you for your business!" || existingSnap.contains("billFooter")) {
+                    updates["billFooter"] = cleanFooter
+                }
+                docRef.update(updates).await()
             } else {
-                docRef.set(
-                    mapOf(
-                        "userId" to uid,
-                        "shopName" to cleanShop,
-                        "ownerName" to cleanOwner,
-                        "currencySymbol" to cleanCurrency,
-                        "shopAddress" to cleanAddress,
-                        "shopPhone" to cleanPhone,
-                        "taxId" to cleanTaxId,
-                        "billFooter" to cleanFooter,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
+                val initial = mutableMapOf<String, Any>(
+                    "userId" to uid,
+                    "shopName" to cleanShop,
+                    "ownerName" to cleanOwner,
+                    "currencySymbol" to cleanCurrency,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                if (cleanAddress.isNotEmpty()) initial["shopAddress"] = cleanAddress
+                if (cleanPhone.isNotEmpty()) initial["shopPhone"] = cleanPhone
+                if (cleanTaxId.isNotEmpty()) initial["taxId"] = cleanTaxId
+                if (cleanFooter != "Thank you for your business!") initial["billFooter"] = cleanFooter
+                docRef.set(initial).await()
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -612,8 +618,8 @@ class ShopRepository(
                 "subtotal" to subtotal,
                 "discount" to clampedDiscount,
                 "totalAmount" to totalAmount,
-                "cashTendered" to cleanCashTendered,
-                "changeAmount" to changeAmount,
+                "cashTendered" to cleanCashTendered.takeIf { it > 0.0 },
+                "changeAmount" to changeAmount.takeIf { cleanCashTendered > 0.0 },
                 "estimatedProfit" to estimatedProfit,
                 "paymentMethod" to paymentMethod.wireValue,
                 "customerId" to customer?.id?.takeIf { it.isNotBlank() },

@@ -61,6 +61,10 @@ service cloud.firestore {
              data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 60 &&
              data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 60 &&
              data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 5 &&
+             (!('shopAddress' in data) || data.shopAddress == null || (data.shopAddress is string && data.shopAddress.size() <= 160)) &&
+             (!('shopPhone' in data) || data.shopPhone == null || (data.shopPhone is string && data.shopPhone.size() <= 32)) &&
+             (!('taxId' in data) || data.taxId == null || (data.taxId is string && data.taxId.size() <= 40)) &&
+             (!('billFooter' in data) || data.billFooter == null || (data.billFooter is string && data.billFooter.size() <= 120)) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -103,6 +107,8 @@ service cloud.firestore {
              (!('customerId' in data) || data.customerId == null || isValidId(data.customerId)) &&
              (!('customerName' in data) || data.customerName == null || (data.customerName is string && data.customerName.size() <= 80)) &&
              (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 200)) &&
+             (!('cashTendered' in data) || data.cashTendered == null || (data.cashTendered is number && data.cashTendered >= 0 && data.cashTendered <= 100000000)) &&
+             (!('changeAmount' in data) || data.changeAmount == null || (data.changeAmount is number && data.changeAmount >= 0 && data.changeAmount <= 100000000)) &&
              (data.paymentMethod != 'CREDIT' || ('customerId' in data && data.customerId is string && isValidId(data.customerId))) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
@@ -129,7 +135,11 @@ service cloud.firestore {
       allow create: if isOwner(userId) &&
                        isValidId(userId) &&
                        incoming().keys().hasAll(['userId', 'shopName', 'ownerName', 'currencySymbol', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'shopName', 'ownerName', 'currencySymbol', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'shopName', 'ownerName', 'currencySymbol',
+                         'shopAddress', 'shopPhone', 'taxId', 'billFooter',
+                         'createdAt', 'updatedAt'
+                       ]) &&
                        isValidShopProfile(incoming(), userId);
 
       allow update: if isOwner(userId) &&
@@ -137,7 +147,11 @@ service cloud.firestore {
                        isValidShopProfile(incoming(), userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'ownerName', 'currencySymbol', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'shopName', 'ownerName', 'currencySymbol',
+                         'shopAddress', 'shopPhone', 'taxId', 'billFooter',
+                         'updatedAt'
+                       ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
@@ -221,6 +235,7 @@ service cloud.firestore {
                            'userId', 'receiptNumber', 'items', 'itemCount',
                            'subtotal', 'discount', 'totalAmount', 'estimatedProfit',
                            'paymentMethod', 'customerId', 'customerName', 'note',
+                           'cashTendered', 'changeAmount',
                            'createdAt', 'updatedAt'
                          ]) &&
                          isValidSale(incoming(), userId) &&
