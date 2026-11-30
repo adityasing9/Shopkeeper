@@ -58,6 +58,10 @@ data class ShopProfile(
     val shopName: String = "My Neighborhood Shop",
     val ownerName: String = "Shopkeeper",
     val currencySymbol: String = "$",
+    val shopAddress: String = "",
+    val shopPhone: String = "",
+    val taxId: String = "",
+    val billFooter: String = "Thank you for your business!",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )

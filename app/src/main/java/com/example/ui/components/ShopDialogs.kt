@@ -138,11 +138,23 @@ fun ShopProfileDialog(
     profile: ShopProfile,
     isSubmitting: Boolean,
     onDismiss: () -> Unit,
-    onSave: (shopName: String, ownerName: String, currencySymbol: String) -> Unit
+    onSave: (
+        shopName: String,
+        ownerName: String,
+        currencySymbol: String,
+        shopAddress: String,
+        shopPhone: String,
+        taxId: String,
+        billFooter: String
+    ) -> Unit
 ) {
     var shopName by remember(profile) { mutableStateOf(profile.shopName) }
     var ownerName by remember(profile) { mutableStateOf(profile.ownerName) }
     var currencySymbol by remember(profile) { mutableStateOf(profile.currencySymbol) }
+    var shopAddress by remember(profile) { mutableStateOf(profile.shopAddress) }
+    var shopPhone by remember(profile) { mutableStateOf(profile.shopPhone) }
+    var taxId by remember(profile) { mutableStateOf(profile.taxId) }
+    var billFooter by remember(profile) { mutableStateOf(profile.billFooter) }
     val currencyPresets = listOf("$", "₹", "€", "£", "¥", "₦")
 
     AlertDialog(
@@ -202,11 +214,55 @@ fun ShopProfileDialog(
                         .fillMaxWidth()
                         .testTag("currency_symbol_input")
                 )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text(
+                    text = "Official Bill Header & Footer (Optional)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = shopAddress,
+                    onValueChange = { if (it.length <= 160) shopAddress = it },
+                    label = { Text("Shop Address") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = shopPhone,
+                    onValueChange = { if (it.length <= 32) shopPhone = it },
+                    label = { Text("Phone Number") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = taxId,
+                    onValueChange = { if (it.length <= 40) taxId = it },
+                    label = { Text("Tax ID / GSTIN") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = billFooter,
+                    onValueChange = { if (it.length <= 120) billFooter = it },
+                    label = { Text("Bill Footer Message") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
             Button(
-                onClick = { onSave(shopName, ownerName, currencySymbol) },
+                onClick = {
+                    onSave(
+                        shopName,
+                        ownerName,
+                        currencySymbol,
+                        shopAddress,
+                        shopPhone,
+                        taxId,
+                        billFooter
+                    )
+                },
                 enabled = !isSubmitting && shopName.isNotBlank() && ownerName.isNotBlank() && currencySymbol.isNotBlank(),
                 modifier = Modifier.testTag("save_shop_profile_button")
             ) {
@@ -224,12 +280,13 @@ fun ShopProfileDialog(
 @Composable
 fun ReceiptDetailDialog(
     sale: Sale,
-    shopName: String,
-    currencySymbol: String,
+    profile: ShopProfile,
     onDismiss: () -> Unit,
     onDelete: (Sale) -> Unit
 ) {
     val context = LocalContext.current
+    val shopName = profile.shopName.ifBlank { "ShopKeep" }
+    val currencySymbol = profile.currencySymbol.ifBlank { "$" }
     var confirmDelete by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -373,7 +430,7 @@ fun ReceiptDetailDialog(
                             .padding(top = 4.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { printReceipt(context, sale, shopName, currencySymbol) },
+                            onClick = { printReceipt(context, sale, profile) },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
@@ -388,7 +445,7 @@ fun ReceiptDetailDialog(
                             Text(stringResource(R.string.print_bill))
                         }
                         OutlinedButton(
-                            onClick = { shareReceiptText(context, sale, shopName, currencySymbol) },
+                            onClick = { shareReceiptText(context, sale, profile) },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)

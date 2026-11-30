@@ -142,11 +142,24 @@ class ShopViewModel(
         shopName: String,
         ownerName: String,
         currencySymbol: String,
+        shopAddress: String = "",
+        shopPhone: String = "",
+        taxId: String = "",
+        billFooter: String = "Thank you for your business!",
         onComplete: () -> Unit = {}
     ) {
         viewModelScope.launch {
             _isSubmitting.value = true
-            val result = repository.saveShopProfile(currentUserId, shopName, ownerName, currencySymbol)
+            val result = repository.saveShopProfile(
+                userId = currentUserId,
+                shopName = shopName,
+                ownerName = ownerName,
+                currencySymbol = currencySymbol,
+                shopAddress = shopAddress,
+                shopPhone = shopPhone,
+                taxId = taxId,
+                billFooter = billFooter
+            )
             _isSubmitting.value = false
             result.onSuccess {
                 _messages.tryEmit("Shop profile saved")

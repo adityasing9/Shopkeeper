@@ -194,7 +194,11 @@ class ShopRepository(
         userId: String,
         shopName: String,
         ownerName: String,
-        currencySymbol: String
+        currencySymbol: String,
+        shopAddress: String = "",
+        shopPhone: String = "",
+        taxId: String = "",
+        billFooter: String = "Thank you for your business!"
     ): Result<Unit> {
         val path = "users/$userId"
         return try {
@@ -202,6 +206,10 @@ class ShopRepository(
             val cleanShop = shopName.trim()
             val cleanOwner = ownerName.trim()
             val cleanCurrency = currencySymbol.trim()
+            val cleanAddress = shopAddress.trim().take(160)
+            val cleanPhone = shopPhone.trim().take(32)
+            val cleanTaxId = taxId.trim().take(40)
+            val cleanFooter = billFooter.trim().take(120).ifBlank { "Thank you for your business!" }
             require(cleanShop.length in 1..60) { "Shop name must be between 1 and 60 characters." }
             require(cleanOwner.length in 1..60) { "Owner name must be between 1 and 60 characters." }
             require(cleanCurrency.length in 1..5) { "Currency symbol must be 1 to 5 characters." }
@@ -214,6 +222,10 @@ class ShopRepository(
                         "shopName" to cleanShop,
                         "ownerName" to cleanOwner,
                         "currencySymbol" to cleanCurrency,
+                        "shopAddress" to cleanAddress,
+                        "shopPhone" to cleanPhone,
+                        "taxId" to cleanTaxId,
+                        "billFooter" to cleanFooter,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
@@ -224,6 +236,10 @@ class ShopRepository(
                         "shopName" to cleanShop,
                         "ownerName" to cleanOwner,
                         "currencySymbol" to cleanCurrency,
+                        "shopAddress" to cleanAddress,
+                        "shopPhone" to cleanPhone,
+                        "taxId" to cleanTaxId,
+                        "billFooter" to cleanFooter,
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )

@@ -342,8 +342,16 @@ private fun ShopKeepShell(
             profile = profile,
             isSubmitting = isSubmitting,
             onDismiss = { showSettingsDialog = false },
-            onSave = { shopName, ownerName, currencySymbol ->
-                viewModel.saveShopProfile(shopName, ownerName, currencySymbol) {
+            onSave = { shopName, ownerName, currencySymbol, shopAddress, shopPhone, taxId, billFooter ->
+                viewModel.saveShopProfile(
+                    shopName = shopName,
+                    ownerName = ownerName,
+                    currencySymbol = currencySymbol,
+                    shopAddress = shopAddress,
+                    shopPhone = shopPhone,
+                    taxId = taxId,
+                    billFooter = billFooter
+                ) {
                     showSettingsDialog = false
                 }
             }
@@ -391,8 +399,7 @@ private fun ShopKeepShell(
     selectedReceipt?.let { sale ->
         ReceiptDetailDialog(
             sale = sale,
-            shopName = profile.shopName,
-            currencySymbol = profile.currencySymbol,
+            profile = profile,
             onDismiss = { selectedReceipt = null },
             onDelete = { toDelete ->
                 viewModel.deleteSale(toDelete) {
