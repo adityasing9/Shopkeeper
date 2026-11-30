@@ -403,6 +403,26 @@ class ShopViewModel(
         }
     }
 
+    fun clearAllShopData(onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            _isSubmitting.value = true
+            val result = repository.clearAllShopData(currentUserId)
+            _isSubmitting.value = false
+            result.onSuccess { deletedCount ->
+                _cart.value = emptyMap()
+                val summary = if (deletedCount == 0) {
+                    "Shop data is already empty"
+                } else {
+                    "Cleared all shop data ($deletedCount records removed)"
+                }
+                _messages.tryEmit(summary)
+                onComplete()
+            }.onFailure { err ->
+                _messages.tryEmit(err.message ?: "Could not clear shop data")
+            }
+        }
+    }
+
     private companion object {
         const val TAG = "ShopViewModel"
         const val STOP_TIMEOUT_MILLIS = 5000L

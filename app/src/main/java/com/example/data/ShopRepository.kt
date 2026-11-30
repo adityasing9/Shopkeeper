@@ -712,4 +712,38 @@ class ShopRepository(
             Result.failure(e)
         }
     }
+
+    /**
+     * Permanently deletes all products, customers, sales receipts, and ledger entries for [userId].
+     * Keeps the user's shop profile document intact.
+     */
+    suspend fun clearAllShopData(userId: String): Result<Int> {
+        val path = "users/$userId"
+        return try {
+            val uid = requireAuthenticatedUser(userId)
+            val collections = listOf(
+                productsCol(uid),
+                customersCol(uid),
+                salesCol(uid),
+                ledgerCol(uid)
+            )
+            val refsToDelete = buildList {
+                collections.forEach { col ->
+                    val snapshot = col.get().await()
+                    snapshot.documents.forEach { doc -> add(doc.reference) }
+                }
+            }
+            refsToDelete.chunked(450).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { ref -> batch.delete(ref) }
+                batch.commit().await()
+            }
+            Result.success(refsToDelete.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
 }

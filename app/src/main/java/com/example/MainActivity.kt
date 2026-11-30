@@ -355,6 +355,12 @@ private fun ShopKeepShell(
                 ) {
                     showSettingsDialog = false
                 }
+            },
+            onClearAllData = {
+                viewModel.clearAllShopData {
+                    selectedReceipt = null
+                    showSettingsDialog = false
+                }
             }
         )
     }

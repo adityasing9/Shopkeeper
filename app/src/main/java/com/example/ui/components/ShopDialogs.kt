@@ -151,7 +151,8 @@ fun ShopProfileDialog(
         shopPhone: String,
         taxId: String,
         billFooter: String
-    ) -> Unit
+    ) -> Unit,
+    onClearAllData: (() -> Unit)? = null
 ) {
     var shopName by remember(profile) { mutableStateOf(profile.shopName) }
     var ownerName by remember(profile) { mutableStateOf(profile.ownerName) }
@@ -160,6 +161,7 @@ fun ShopProfileDialog(
     var shopPhone by remember(profile) { mutableStateOf(profile.shopPhone) }
     var taxId by remember(profile) { mutableStateOf(profile.taxId) }
     var billFooter by remember(profile) { mutableStateOf(profile.billFooter) }
+    var confirmClearData by remember { mutableStateOf(false) }
     val currencyPresets = listOf("$", "₹", "€", "£", "¥", "₦")
 
     AlertDialog(
@@ -253,6 +255,66 @@ fun ShopProfileDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                if (onClearAllData != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (!confirmClearData) {
+                        OutlinedButton(
+                            onClick = { confirmClearData = true },
+                            enabled = !isSubmitting,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("clear_all_data_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Clear All Shop Data")
+                        }
+                    } else {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(12.dp)
+                            ) {
+                                Text(
+                                    text = "Permanently delete all products, sales receipts, customers, and credit ledger entries? Your shop profile stays intact.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = onClearAllData,
+                                        enabled = !isSubmitting,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.error
+                                        ),
+                                        modifier = Modifier.testTag("confirm_clear_all_data_button")
+                                    ) {
+                                        Text("Confirm Clear")
+                                    }
+                                    OutlinedButton(
+                                        onClick = { confirmClearData = false },
+                                        enabled = !isSubmitting
+                                    ) {
+                                        Text("Cancel")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
