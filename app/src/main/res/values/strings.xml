@@ -32,7 +32,8 @@
 
     <!-- POS / Counter -->
     <string name="pos_title">Counter POS</string>
-    <string name="pos_search_hint">Search items or SKU…</string>
+    <string name="pos_search_hint">Search items or barcode…</string>
+    <string name="pos_scan">Scan</string>
     <string name="pos_checkout">Checkout</string>
     <string name="pos_clear_cart">Clear</string>
     <string name="pos_complete_sale">Complete Sale</string>
@@ -46,6 +47,7 @@
     <!-- Inventory / Stock -->
     <string name="stock_title">Inventory</string>
     <string name="stock_add_product">Add Product</string>
+    <string name="stock_scan_product">Scan Barcode / QR</string>
     <string name="stock_edit_product">Edit Product</string>
     <string name="stock_total_skus">Items</string>
     <string name="stock_total_value">Retail Value</string>

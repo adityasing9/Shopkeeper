@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingBag
@@ -78,7 +79,10 @@ import com.example.data.Customer
 import com.example.data.PaymentMethod
 import com.example.data.Product
 import com.example.data.ProductCategory
+import com.example.data.ScannedProductPayload
 import com.example.data.UiState
+import com.example.ui.components.ContinuousPosScannerDialog
+import com.example.ui.components.PosScanFeedback
 import com.example.ui.components.categoryIcon
 import com.example.ui.components.formatMoney
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -102,11 +106,13 @@ fun PosScreen(
         note: String?,
         onDone: () -> Unit
     ) -> Unit,
-    onGoToAddProduct: () -> Unit
+    onScanCodeToCart: (ScannedProductPayload, List<Product>) -> PosScanFeedback,
+    onGoToAddProduct: (ScannedProductPayload?) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<ProductCategory?>(null) }
     var showCheckoutSheet by remember { mutableStateOf(false) }
+    var showScannerDialog by remember { mutableStateOf(false) }
 
     val products = (productsState as? UiState.Success)?.data.orEmpty()
     val productById = remember(products) { products.associateBy { it.id } }
@@ -145,12 +151,23 @@ fun PosScreen(
                         text = stringResource(R.string.pos_title),
                         style = MaterialTheme.typography.headlineLarge
                     )
-                    if (cartItemCount > 0L) {
-                        TextButton(
-                            onClick = onClearCart,
-                            modifier = Modifier.testTag("pos_clear_cart_button")
-                        ) {
-                            Text(stringResource(R.string.pos_clear_cart))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        IconButton(onClick = { showScannerDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.QrCodeScanner,
+                                contentDescription = stringResource(R.string.pos_scan)
+                            )
+                        }
+                        if (cartItemCount > 0L) {
+                            TextButton(
+                                onClick = onClearCart,
+                                modifier = Modifier.testTag("pos_clear_cart_button")
+                            ) {
+                                Text(stringResource(R.string.pos_clear_cart))
+                            }
                         }
                     }
                 }
@@ -247,7 +264,7 @@ fun PosScreen(
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
-                                onClick = onGoToAddProduct,
+                                onClick = { onGoToAddProduct(null) },
                                 modifier = Modifier.testTag("pos_empty_add_product_button")
                             ) {
                                 Text(stringResource(R.string.stock_add_product))
@@ -370,6 +387,28 @@ fun PosScreen(
                 }
             }
         }
+    }
+
+    if (showScannerDialog) {
+        ContinuousPosScannerDialog(
+            products = products,
+            cart = cart,
+            currencySymbol = currencySymbol,
+            onDismiss = { showScannerDialog = false },
+            onScanCodeToCart = { payload -> onScanCodeToCart(payload, products) },
+            onIncrementProduct = onIncrementCart,
+            onDecrementProduct = onDecrementCart,
+            onCreateProductFromScan = { payload ->
+                showScannerDialog = false
+                onGoToAddProduct(payload)
+            },
+            onProceedToCheckout = {
+                showScannerDialog = false
+                if (cartItemCount > 0L) {
+                    showCheckoutSheet = true
+                }
+            }
+        )
     }
 
     if (showCheckoutSheet && cartItemCount > 0L) {

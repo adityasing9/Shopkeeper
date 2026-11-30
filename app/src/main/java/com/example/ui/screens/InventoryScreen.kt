@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -68,9 +69,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.BarcodeCodeParser
 import com.example.data.Product
 import com.example.data.ProductCategory
+import com.example.data.ScannedProductPayload
 import com.example.data.UiState
+import com.example.ui.components.SingleCodeScannerDialog
 import com.example.ui.components.categoryIcon
 import com.example.ui.components.formatMoney
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -111,6 +115,8 @@ fun InventoryScreen(
     var selectedCategory by remember { mutableStateOf<ProductCategory?>(null) }
     var lowStockOnly by remember { mutableStateOf(false) }
     var showAddSheet by remember { mutableStateOf(false) }
+    var showScannerForAdd by remember { mutableStateOf(false) }
+    var scanPrefill by remember { mutableStateOf<ScannedProductPayload?>(null) }
     var editingProduct by remember { mutableStateOf<Product?>(null) }
 
     val products = (productsState as? UiState.Success)?.data.orEmpty()
@@ -139,10 +145,25 @@ fun InventoryScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.stock_title),
-                    style = MaterialTheme.typography.headlineLarge
-                )
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.stock_title),
+                        style = MaterialTheme.typography.headlineLarge
+                    )
+                    IconButton(
+                        onClick = { showScannerForAdd = true },
+                        modifier = Modifier.testTag("stock_scan_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCodeScanner,
+                            contentDescription = stringResource(R.string.stock_scan_product)
+                        )
+                    }
+                }
 
                 // Inventory Summary Strip
                 Row(
@@ -321,24 +342,45 @@ fun InventoryScreen(
         )
     }
 
+    if (showScannerForAdd) {
+        SingleCodeScannerDialog(
+            title = stringResource(R.string.stock_scan_product),
+            subtitle = "Scan a barcode or QR label to add or update a product.",
+            onDismiss = { showScannerForAdd = false },
+            onCodeCaptured = { payload ->
+                showScannerForAdd = false
+                val existing = BarcodeCodeParser.findProductByCode(products, payload.rawValue)
+                if (existing != null) {
+                    editingProduct = existing
+                } else {
+                    scanPrefill = payload
+                    showAddSheet = true
+                }
+            }
+        )
+    }
+
     if (showAddSheet || editingProduct != null) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val currentEdit = editingProduct
         ModalBottomSheet(
             onDismissRequest = {
                 showAddSheet = false
+                scanPrefill = null
                 editingProduct = null
             },
             sheetState = sheetState
         ) {
             ProductFormSheetContent(
                 initialProduct = currentEdit,
+                initialPayload = if (currentEdit == null) scanPrefill else null,
                 currencySymbol = currencySymbol,
                 isSubmitting = isSubmitting,
                 onSave = { name, sku, category, unit, sell, cost, qty, threshold ->
                     if (currentEdit == null) {
                         onAddProduct(name, sku, category, unit, sell, cost, qty, threshold) {
                             showAddSheet = false
+                            scanPrefill = null
                         }
                     } else {
                         onUpdateProduct(currentEdit.id, name, sku, category, unit, sell, cost, qty, threshold) {
@@ -546,19 +588,38 @@ fun ProductFormSheetContent(
         stockQty: Long,
         lowStockThreshold: Long
     ) -> Unit,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    initialPayload: ScannedProductPayload? = null
 ) {
-    var name by remember(initialProduct) { mutableStateOf(initialProduct?.name ?: "") }
-    var sku by remember(initialProduct) { mutableStateOf(initialProduct?.sku ?: "") }
-    var category by remember(initialProduct) {
-        mutableStateOf(initialProduct?.categoryEnum() ?: ProductCategory.GROCERIES)
+    var name by remember(initialProduct, initialPayload) {
+        mutableStateOf(initialProduct?.name ?: initialPayload?.suggestedName ?: "")
     }
-    var unit by remember(initialProduct) { mutableStateOf(initialProduct?.unit ?: "pcs") }
-    var sellingPriceText by remember(initialProduct) {
-        mutableStateOf(initialProduct?.sellingPrice?.takeIf { it > 0.0 }?.toString() ?: "")
+    var sku by remember(initialProduct, initialPayload) {
+        mutableStateOf(initialProduct?.sku ?: initialPayload?.code ?: "")
     }
-    var costPriceText by remember(initialProduct) {
-        mutableStateOf(initialProduct?.costPrice?.takeIf { it > 0.0 }?.toString() ?: "")
+    var category by remember(initialProduct, initialPayload) {
+        mutableStateOf(
+            initialProduct?.categoryEnum()
+                ?: initialPayload?.suggestedCategory
+                ?: ProductCategory.GROCERIES
+        )
+    }
+    var unit by remember(initialProduct, initialPayload) {
+        mutableStateOf(initialProduct?.unit ?: initialPayload?.suggestedUnit ?: "pcs")
+    }
+    var sellingPriceText by remember(initialProduct, initialPayload) {
+        mutableStateOf(
+            initialProduct?.sellingPrice?.takeIf { it > 0.0 }?.toString()
+                ?: initialPayload?.suggestedSellingPrice?.takeIf { it > 0.0 }?.toString()
+                ?: ""
+        )
+    }
+    var costPriceText by remember(initialProduct, initialPayload) {
+        mutableStateOf(
+            initialProduct?.costPrice?.takeIf { it > 0.0 }?.toString()
+                ?: initialPayload?.suggestedCostPrice?.takeIf { it > 0.0 }?.toString()
+                ?: ""
+        )
     }
     var stockQtyText by remember(initialProduct) {
         mutableStateOf(initialProduct?.stockQty?.toString() ?: "10")
@@ -567,6 +628,7 @@ fun ProductFormSheetContent(
         mutableStateOf(initialProduct?.lowStockThreshold?.toString() ?: "5")
     }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showInlineSkuScanner by remember { mutableStateOf(false) }
 
     val sellPrice = sellingPriceText.toDoubleOrNull()
     val costPrice = costPriceText.toDoubleOrNull() ?: 0.0
@@ -608,6 +670,14 @@ fun ProductFormSheetContent(
                 value = sku,
                 onValueChange = { if (it.length <= 32) sku = it },
                 label = { Text("SKU / Code") },
+                trailingIcon = {
+                    IconButton(onClick = { showInlineSkuScanner = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCodeScanner,
+                            contentDescription = stringResource(R.string.stock_scan_product)
+                        )
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier
                     .weight(1.2f)
@@ -748,5 +818,32 @@ fun ProductFormSheetContent(
                 }
             }
         }
+    }
+
+    if (showInlineSkuScanner) {
+        SingleCodeScannerDialog(
+            title = "Scan Product SKU",
+            subtitle = "Point your camera at the product barcode or QR label.",
+            onDismiss = { showInlineSkuScanner = false },
+            onCodeCaptured = { payload ->
+                showInlineSkuScanner = false
+                sku = payload.code
+                if (name.isBlank() && !payload.suggestedName.isNullOrBlank()) {
+                    name = payload.suggestedName
+                }
+                if (sellingPriceText.isBlank() && payload.suggestedSellingPrice != null && payload.suggestedSellingPrice > 0.0) {
+                    sellingPriceText = payload.suggestedSellingPrice.toString()
+                }
+                if (costPriceText.isBlank() && payload.suggestedCostPrice != null && payload.suggestedCostPrice > 0.0) {
+                    costPriceText = payload.suggestedCostPrice.toString()
+                }
+                if (!payload.suggestedUnit.isNullOrBlank() && unit == "pcs") {
+                    unit = payload.suggestedUnit
+                }
+                if (payload.suggestedCategory != null) {
+                    category = payload.suggestedCategory
+                }
+            }
+        )
     }
 }

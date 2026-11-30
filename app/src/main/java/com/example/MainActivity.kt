@@ -61,6 +61,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.signOutUser
 import com.example.data.Sale
+import com.example.data.ScannedProductPayload
 import com.example.data.ShopProfile
 import com.example.data.ShopRepository
 import com.example.data.UiState
@@ -173,6 +174,7 @@ private fun ShopKeepShell(
     var currentTab by rememberSaveable { mutableStateOf(ShopTab.OVERVIEW) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showQuickAddProduct by remember { mutableStateOf(false) }
+    var quickAddPrefill by remember { mutableStateOf<ScannedProductPayload?>(null) }
     var showQuickAddCustomer by remember { mutableStateOf(false) }
     var selectedReceipt by remember { mutableStateOf<Sale?>(null) }
 
@@ -285,7 +287,13 @@ private fun ShopKeepShell(
                                     onComplete = { onDone() }
                                 )
                             },
-                            onGoToAddProduct = { showQuickAddProduct = true }
+                            onScanCodeToCart = { payload, products ->
+                                viewModel.scanCodeToCart(payload, products)
+                            },
+                            onGoToAddProduct = { payload ->
+                                quickAddPrefill = payload
+                                showQuickAddProduct = true
+                            }
                         )
 
                         ShopTab.STOCK -> InventoryScreen(
@@ -342,16 +350,21 @@ private fun ShopKeepShell(
     if (showQuickAddProduct) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
-            onDismissRequest = { showQuickAddProduct = false },
+            onDismissRequest = {
+                showQuickAddProduct = false
+                quickAddPrefill = null
+            },
             sheetState = sheetState
         ) {
             ProductFormSheetContent(
                 initialProduct = null,
+                initialPayload = quickAddPrefill,
                 currencySymbol = profile.currencySymbol,
                 isSubmitting = isSubmitting,
                 onSave = { name, sku, cat, unit, sell, cost, qty, thresh ->
                     viewModel.addProduct(name, sku, cat, unit, sell, cost, qty, thresh) {
                         showQuickAddProduct = false
+                        quickAddPrefill = null
                     }
                 }
             )

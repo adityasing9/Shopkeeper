@@ -3,6 +3,7 @@ package com.example.ui
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.BarcodeCodeParser
 import com.example.data.Customer
 import com.example.data.LedgerEntry
 import com.example.data.LedgerEntryType
@@ -10,9 +11,11 @@ import com.example.data.PaymentMethod
 import com.example.data.Product
 import com.example.data.ProductCategory
 import com.example.data.Sale
+import com.example.data.ScannedProductPayload
 import com.example.data.ShopProfile
 import com.example.data.ShopRepository
 import com.example.data.UiState
+import com.example.ui.components.PosScanFeedback
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -89,6 +92,25 @@ class ShopViewModel(
             )
 
     // --- POS CART ACTIONS ---
+
+    /**
+     * Processes a scanned barcode/QR payload and adds the matching product to the cart.
+     * Returns a [PosScanFeedback] describing the outcome so the scanner UI can react.
+     */
+    fun scanCodeToCart(payload: ScannedProductPayload, products: List<Product>): PosScanFeedback {
+        val product = BarcodeCodeParser.findProductByCode(products, payload.rawValue)
+            ?: return PosScanFeedback.UnknownCode(payload)
+        val existing = _cart.value[product.id] ?: 0L
+        return when {
+            product.outOfStock() -> PosScanFeedback.OutOfStock(product)
+            product.stockQty > 0L && existing >= product.stockQty ->
+                PosScanFeedback.StockLimitReached(product)
+            else -> {
+                _cart.update { it + (product.id to (existing + 1L)) }
+                PosScanFeedback.Added(product, existing + 1L)
+            }
+        }
+    }
 
     fun incrementCart(product: Product) {
         if (product.id.isBlank()) return
