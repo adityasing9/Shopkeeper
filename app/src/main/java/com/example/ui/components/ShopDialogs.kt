@@ -574,7 +574,7 @@ fun ReceiptDetailDialog(
                             Text(stringResource(R.string.print_bill))
                         }
                         OutlinedButton(
-                            onClick = { shareReceiptText(context, sale, profile) },
+                            onClick = { shareReceiptImage(context, sale, profile) },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
