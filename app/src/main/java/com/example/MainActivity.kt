@@ -284,7 +284,10 @@ private fun ShopKeepShell(
                                     paymentMethod = method,
                                     customer = customer,
                                     note = note,
-                                    onComplete = { onDone() }
+                                    onComplete = { completedSale ->
+                                        onDone(completedSale)
+                                        selectedReceipt = completedSale
+                                    }
                                 )
                             },
                             onScanCodeToCart = { payload, products ->

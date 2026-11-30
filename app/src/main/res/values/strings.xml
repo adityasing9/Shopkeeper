@@ -77,4 +77,6 @@
     <string name="retry">Retry</string>
     <string name="receipt_title">Digital Receipt</string>
     <string name="void_receipt">Delete Receipt</string>
+    <string name="print_bill">Print Bill</string>
+    <string name="share_receipt">Share</string>
 </resources>

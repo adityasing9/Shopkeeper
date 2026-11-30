@@ -79,6 +79,7 @@ import com.example.data.Customer
 import com.example.data.PaymentMethod
 import com.example.data.Product
 import com.example.data.ProductCategory
+import com.example.data.Sale
 import com.example.data.ScannedProductPayload
 import com.example.data.UiState
 import com.example.ui.components.ContinuousPosScannerDialog
@@ -104,7 +105,7 @@ fun PosScreen(
         paymentMethod: PaymentMethod,
         customer: Customer?,
         note: String?,
-        onDone: () -> Unit
+        onDone: (Sale) -> Unit
     ) -> Unit,
     onScanCodeToCart: (ScannedProductPayload, List<Product>) -> PosScanFeedback,
     onGoToAddProduct: (ScannedProductPayload?) -> Unit

@@ -531,7 +531,7 @@ class ShopRepository(
         paymentMethod: PaymentMethod,
         customer: Customer?,
         note: String?
-    ): Result<String> {
+    ): Result<Sale> {
         val path = "users/$userId/sales"
         return try {
             val uid = requireAuthenticatedUser(userId)
@@ -544,15 +544,25 @@ class ShopRepository(
                 }
             }
 
-            val saleItemMaps = validEntries.map { (product, qty) ->
+            val saleItems = validEntries.map { (product, qty) ->
                 val lineTotal = roundCurrency(product.sellingPrice * qty)
+                SaleItem(
+                    productId = product.id,
+                    productName = product.name.take(80),
+                    unitPrice = roundCurrency(product.sellingPrice),
+                    costPrice = roundCurrency(product.costPrice),
+                    quantity = qty,
+                    lineTotal = lineTotal
+                )
+            }
+            val saleItemMaps = saleItems.map { item ->
                 mapOf(
-                    "productId" to product.id,
-                    "productName" to product.name.take(80),
-                    "unitPrice" to roundCurrency(product.sellingPrice),
-                    "costPrice" to roundCurrency(product.costPrice),
-                    "quantity" to qty,
-                    "lineTotal" to lineTotal
+                    "productId" to item.productId,
+                    "productName" to item.productName,
+                    "unitPrice" to item.unitPrice,
+                    "costPrice" to item.costPrice,
+                    "quantity" to item.quantity,
+                    "lineTotal" to item.lineTotal
                 )
             }
             val itemCount = validEntries.values.sum().coerceIn(1L, 10_000L)
@@ -625,7 +635,24 @@ class ShopRepository(
             }
 
             batch.commit().await()
-            Result.success(receiptNumber)
+            val completedSale = Sale(
+                id = saleRef.id,
+                userId = uid,
+                receiptNumber = receiptNumber,
+                items = saleItems,
+                itemCount = itemCount,
+                subtotal = subtotal,
+                discount = clampedDiscount,
+                totalAmount = totalAmount,
+                estimatedProfit = estimatedProfit,
+                paymentMethod = paymentMethod.wireValue,
+                customerId = customer?.id?.takeIf { it.isNotBlank() },
+                customerName = customer?.name?.take(80)?.takeIf { it.isNotBlank() },
+                note = cleanNote,
+                createdAt = com.google.firebase.Timestamp.now(),
+                updatedAt = com.google.firebase.Timestamp.now()
+            )
+            Result.success(completedSale)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -339,7 +339,7 @@ class ShopViewModel(
         paymentMethod: PaymentMethod,
         customer: Customer?,
         note: String?,
-        onComplete: (String) -> Unit = {}
+        onComplete: (Sale) -> Unit = {}
     ) {
         val currentCart = _cart.value
         val productMap = products.associateBy { it.id }
@@ -364,10 +364,10 @@ class ShopViewModel(
                 note = note
             )
             _isSubmitting.value = false
-            result.onSuccess { receiptNo ->
+            result.onSuccess { sale ->
                 _cart.value = emptyMap()
-                _messages.tryEmit("Sale $receiptNo completed")
-                onComplete(receiptNo)
+                _messages.tryEmit("Sale ${sale.receiptNumber} completed")
+                onComplete(sale)
             }.onFailure { err ->
                 _messages.tryEmit(err.message ?: "Checkout failed")
             }
